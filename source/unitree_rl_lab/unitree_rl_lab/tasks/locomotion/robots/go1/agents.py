@@ -77,3 +77,32 @@ class Go1RealFlatPPORunnerCfg(Go1FlatPPORunnerCfg):
 @configclass
 class Go1RealStiffFlatPPORunnerCfg(Go1RealFlatPPORunnerCfg):
     experiment_name = "unitree_go1_real_flat_kp40"
+
+
+@configclass
+class Go1Task1PPORunnerCfg(Go1RealStiffFlatPPORunnerCfg):
+    """Fine-tuning from a Kp40 checkpoint.
+
+    Same experiment folder as Kp40, so the old run can be loaded with
+    --resume --load_run <kp40 run> --checkpoint model_XXXX.pt; the new run gets
+    the suffix _task1. max_iterations counts from the loaded iteration.
+    Lower learning rate / entropy: refine the gait, do not relearn it.
+    """
+
+    run_name = "task1"
+    max_iterations = 3000
+    save_interval = 100
+    algorithm = RslRlPpoAlgorithmCfg(
+        value_loss_coef=1.0,
+        use_clipped_value_loss=True,
+        clip_param=0.2,
+        entropy_coef=0.005,
+        num_learning_epochs=5,
+        num_mini_batches=4,
+        learning_rate=3.0e-4,
+        schedule="adaptive",
+        gamma=0.99,
+        lam=0.95,
+        desired_kl=0.01,
+        max_grad_norm=1.0,
+    )
