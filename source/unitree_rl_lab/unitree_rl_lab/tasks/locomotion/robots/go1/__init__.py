@@ -23,3 +23,14 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{__name__}.agents:Go1RealFlatPPORunnerCfg",
     },
 )
+
+gym.register(
+    id="Unitree-Go1-Real-Flat-Kp40",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.velocity_env_cfg_real:Go1RealStiffFlatEnvCfg",
+        "play_env_cfg_entry_point": f"{__name__}.velocity_env_cfg_real:Go1RealStiffFlatPlayEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{__name__}.agents:Go1RealStiffFlatPPORunnerCfg",
+    },
+)

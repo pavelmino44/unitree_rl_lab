@@ -114,6 +114,13 @@ class RealActuatorTests(unittest.TestCase):
         # USD-authored 0.2 N*m so the initial write never violates the order.
         self.assertEqual((act.friction, act.dynamic_friction), (0.2, 0.2))
 
+    def test_stiff_fallback_only_changes_gains(self):
+        stiff = self.asset.UNITREE_GO1_REAL_STIFF_CFG.actuators["GO1"]
+        soft = self.asset.UNITREE_GO1_REAL_CFG.actuators["GO1"]
+        self.assertEqual((stiff.stiffness, stiff.damping), (40.0, 1.0))
+        for name in ("max_delay", "effort_limit", "friction", "dynamic_friction", "armature"):
+            self.assertEqual(getattr(stiff, name), getattr(soft, name))
+
     def test_simulator_task_is_untouched(self):
         sim = self.asset.UNITREE_GO1_CFG.actuators["GO1"]
         self.assertEqual((sim.stiffness, sim.damping), (100.0, 0.0))
@@ -162,6 +169,19 @@ class RealEnvTests(unittest.TestCase):
         self.assertIn('id="Unitree-Go1-Real-Flat"', init)
         self.assertIn("velocity_env_cfg_real:Go1RealFlatEnvCfg", init)
         self.assertIn("agents:Go1RealFlatPPORunnerCfg", init)
+        self.assertIn('id="Unitree-Go1-Real-Flat-Kp40"', init)
+        self.assertIn("velocity_env_cfg_real:Go1RealStiffFlatEnvCfg", init)
+
+    def test_ppo_exploration_for_soft_servo(self):
+        tree = ast.parse((GO1 / "agents.py").read_text())
+        cls = next(n for n in tree.body if isinstance(n, ast.ClassDef)
+                   and n.name == "Go1RealFlatPPORunnerCfg")
+        calls = {k.arg: ast.literal_eval(k.value) for n in ast.walk(cls)
+                 if isinstance(n, ast.Call) for k in n.keywords
+                 if k.arg in ("init_noise_std", "entropy_coef", "actor_hidden_dims")}
+        self.assertEqual(calls["init_noise_std"], 1.0)
+        self.assertEqual(calls["entropy_coef"], 0.01)
+        self.assertEqual(calls["actor_hidden_dims"], [256, 128])  # same network as v6
 
 
 if __name__ == "__main__":

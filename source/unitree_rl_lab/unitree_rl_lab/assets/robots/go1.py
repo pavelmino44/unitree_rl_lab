@@ -122,3 +122,15 @@ UNITREE_GO1_REAL_CFG = UNITREE_GO1_CFG.replace(
         )
     },
 )
+
+# Fallback if kp=20 does not learn to walk in time: still a realistic hardware
+# setting (common Go1 low-level gains), half the sag under gravity and twice the
+# torque per unit of action. Task Unitree-Go1-Real-Flat-Kp40.
+GO1_REAL_STIFF_KP = 40.0
+GO1_REAL_STIFF_KD = 1.0
+UNITREE_GO1_REAL_STIFF_CFG = UNITREE_GO1_REAL_CFG.replace(
+    actuators={
+        "GO1": UNITREE_GO1_REAL_CFG.actuators["GO1"].replace(
+            stiffness=GO1_REAL_STIFF_KP, damping=GO1_REAL_STIFF_KD)
+    },
+)

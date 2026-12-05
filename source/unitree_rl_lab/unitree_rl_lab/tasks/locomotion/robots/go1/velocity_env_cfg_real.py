@@ -24,7 +24,11 @@ from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
 
-from unitree_rl_lab.assets.robots.go1 import GO1_SDK_JOINTS, UNITREE_GO1_REAL_CFG
+from unitree_rl_lab.assets.robots.go1 import (
+    GO1_SDK_JOINTS,
+    UNITREE_GO1_REAL_CFG,
+    UNITREE_GO1_REAL_STIFF_CFG,
+)
 from unitree_rl_lab.tasks.locomotion import mdp
 
 from .actions import RateLimitedJointPositionActionCfg
@@ -176,3 +180,20 @@ class Go1RealFlatPlayEnvCfg(Go1RealFlatEnvCfg):
             ranges.lin_vel_x = (0.30, 0.30)
             ranges.lin_vel_y = (0.0, 0.0)
             ranges.ang_vel_z = (0.0, 0.0)
+
+
+@configclass
+class Go1RealStiffSceneCfg(Go1FlatSceneCfg):
+    robot: ArticulationCfg = UNITREE_GO1_REAL_STIFF_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
+
+
+@configclass
+class Go1RealStiffFlatEnvCfg(Go1RealFlatEnvCfg):
+    """Fallback: kp=40, kd=1.0, everything else as Unitree-Go1-Real-Flat."""
+
+    scene: Go1RealStiffSceneCfg = Go1RealStiffSceneCfg(num_envs=4096, env_spacing=2.5)
+
+
+@configclass
+class Go1RealStiffFlatPlayEnvCfg(Go1RealFlatPlayEnvCfg):
+    scene: Go1RealStiffSceneCfg = Go1RealStiffSceneCfg(num_envs=1, env_spacing=2.5)
