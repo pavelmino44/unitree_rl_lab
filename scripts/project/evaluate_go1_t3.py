@@ -28,6 +28,10 @@ parser.add_argument("--speed", type=float, default=0.3)
 parser.add_argument("--output", type=str, default="logs/go1_t3_eval.csv")
 parser.add_argument("--collision-check", choices=("mujoco", "none"), default="mujoco",
                     help="Exact T2 CPU collision sweeps (default), or faster approximate evaluation")
+parser.add_argument("--real", action="store_true",
+                    help="Evaluate a Unitree-Go1-Real-Flat checkpoint (kp=20/kd=0.5 actuator)")
+parser.add_argument("--wz", type=float, default=0.0,
+                    help="Constant yaw-rate command, rad/s (0 = straight line; e.g. 0.5 turn in place with --speed 0.1)")
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
 if args.episodes < 1:
@@ -43,13 +47,17 @@ from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
 from rsl_rl.runners import OnPolicyRunner
 
 import unitree_rl_lab.tasks  # noqa: F401
-from unitree_rl_lab.tasks.locomotion.robots.go1.agents import Go1FlatPPORunnerCfg
+from unitree_rl_lab.tasks.locomotion.robots.go1.agents import (
+    Go1FlatPPORunnerCfg,
+    Go1RealFlatPPORunnerCfg,
+)
 from unitree_rl_lab.tasks.locomotion.robots.go1.velocity_env_cfg import Go1FlatPlayEnvCfg
+from unitree_rl_lab.tasks.locomotion.robots.go1.velocity_env_cfg_real import Go1RealFlatPlayEnvCfg
 
 
 @torch.inference_mode()
 def main():
-    cfg = Go1FlatPlayEnvCfg()
+    cfg = Go1RealFlatPlayEnvCfg() if args.real else Go1FlatPlayEnvCfg()
     cfg.seed = 42
     cfg.scene.num_envs = 1
     cfg.episode_length_s = 94.0
@@ -57,14 +65,14 @@ def main():
     cfg.terminations.base_contact = None
     cfg.terminations.base_too_low = None
     cfg.actions.JointPositionAction.collision_check = args.collision_check
-    # T3: constant forward Twist, no lateral command and no turning.
+    # T3: constant forward Twist, no lateral command; --wz adds a constant yaw rate.
     for ranges in (cfg.commands.base_velocity.ranges, cfg.commands.base_velocity.limit_ranges):
         ranges.lin_vel_x = (args.speed, args.speed)
         ranges.lin_vel_y = (0.0, 0.0)
-        ranges.ang_vel_z = (0.0, 0.0)
+        ranges.ang_vel_z = (args.wz, args.wz)
 
-    raw_env = gym.make("Unitree-Go1-T3-Flat", cfg=cfg)
-    agent_cfg = Go1FlatPPORunnerCfg()
+    raw_env = gym.make("Unitree-Go1-Real-Flat" if args.real else "Unitree-Go1-T3-Flat", cfg=cfg)
+    agent_cfg = Go1RealFlatPPORunnerCfg() if args.real else Go1FlatPPORunnerCfg()
     env = RslRlVecEnvWrapper(raw_env, clip_actions=agent_cfg.clip_actions)
     runner = OnPolicyRunner(env, agent_cfg.to_dict(), log_dir=None, device=agent_cfg.device)
     runner.load(str(Path(args.checkpoint).expanduser().resolve()))

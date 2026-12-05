@@ -8,7 +8,7 @@ PhysX contacts remain an approximation of MuJoCo contacts; see physics.json.
 from pathlib import Path
 
 import isaaclab.sim as sim_utils
-from isaaclab.actuators import IdealPDActuatorCfg
+from isaaclab.actuators import DelayedPDActuatorCfg, IdealPDActuatorCfg
 from isaaclab.assets import ArticulationCfg
 
 from unitree_rl_lab.assets.robots.unitree import UnitreeArticulationCfg, UnitreeUsdFileCfg
@@ -72,4 +72,49 @@ UNITREE_GO1_CFG = UnitreeArticulationCfg(
         )
     },
     joint_sdk_names=GO1_SDK_JOINTS.copy(),
+)
+
+
+# ---------------------------------------------------------------------------
+# Real-robot variant (Unitree-Go1-Real-Flat).
+#
+# The MJCF servo above (kp=100, kv=0 + 1/2/2 N*m*s/rad passive joint damping)
+# reproduces the hackathon MuJoCo model, not the physical Go1: real Unitree
+# drives have little passive damping, so kp=100/kd=0 on hardware oscillates.
+# This variant trains with the PD gains that are actually sent in LowCmd and
+# that are proven on the real Go1 (Walk These Ways, legged_gym: kp=20, kd=0.5).
+# deploy.yaml exports these gains, and go1_control sends them unchanged.
+GO1_REAL_KP = 20.0
+GO1_REAL_KD = 0.5
+# Command transport latency on the robot: UDP + Python safety layer + loop
+# phase. Sampled per environment on reset, in physics steps of 2 ms (0..16 ms).
+GO1_REAL_MAX_DELAY_STEPS = 8
+
+UNITREE_GO1_REAL_CFG = UNITREE_GO1_CFG.replace(
+    actuators={
+        "GO1": DelayedPDActuatorCfg(
+            joint_names_expr=GO1_SDK_JOINTS,
+            stiffness=GO1_REAL_KP,
+            damping=GO1_REAL_KD,
+            effort_limit={
+                ".*_hip_joint": 23.7,
+                ".*_thigh_joint": 23.7,
+                ".*_calf_joint": 35.55,
+            },
+            effort_limit_sim={
+                ".*_hip_joint": 23.7,
+                ".*_thigh_joint": 23.7,
+                ".*_calf_joint": 35.55,
+            },
+            velocity_limit=30.0,
+            velocity_limit_sim=30.0,
+            min_delay=0,
+            max_delay=GO1_REAL_MAX_DELAY_STEPS,
+            # Nominal drive-train losses; randomized per environment by events.
+            armature=0.01,
+            friction=0.1,
+            dynamic_friction=0.1,
+            viscous_friction=0.05,
+        )
+    },
 )

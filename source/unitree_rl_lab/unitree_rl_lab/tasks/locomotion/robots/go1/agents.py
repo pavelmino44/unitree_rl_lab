@@ -36,3 +36,13 @@ class Go1FlatPPORunnerCfg(BasePPORunnerCfg):
         desired_kl=0.01,
         max_grad_norm=1.0,
     )
+
+
+@configclass
+class Go1RealFlatPPORunnerCfg(Go1FlatPPORunnerCfg):
+    """Same PPO as the simulator task; separate log folder for the real-robot policy."""
+
+    experiment_name = "unitree_go1_real_flat"
+    # v6 (no randomization) converged in ~4.5k iterations / ~5 h. Randomization
+    # slows convergence; 10k is an upper bound, stop earlier once tracking plateaus.
+    max_iterations = 10000
