@@ -30,19 +30,19 @@ class RateLimitedJointPositionAction(JointPositionAction):
         from unitree_rl_lab.assets.robots.go1 import GO1_SDK_JOINTS
         if list(self._joint_names) != list(GO1_SDK_JOINTS):
             raise ValueError("Go1 safety requires FR/FL/RR/RL hip/thigh/calf order")
-        if list(cfg.min_target) != Q_MIN or list(cfg.max_target) != Q_MAX:
-            raise ValueError("Go1 safety bounds must match the T2 joint contract")
+        expected_min, expected_max = self._target_limit_contract()
+        if list(cfg.min_target) != list(expected_min) or list(cfg.max_target) != list(expected_max):
+            raise ValueError(f"Go1 safety bounds must match {getattr(self, 'target_bound_profile', 'T2')}")
         if not (FLOAT_GUARD_RAD < cfg.max_delta_rad <= STEP_LIMIT_RAD):
             raise ValueError("Target delta must be positive and at most 5 degrees")
         if cfg.clip is not None or math.isfinite(cfg.raw_action_clip):
             raise ValueError("Use only T2 target limits; raw action clipping must be disabled")
         if cfg.collision_check not in ("none", "mujoco"):
             raise ValueError("collision_check must be 'none' or 'mujoco'")
-        self._q_min = torch.tensor(Q_MIN, device=self.device)[None, :] + FLOAT_GUARD_RAD
-        self._q_max = torch.tensor(Q_MAX, device=self.device)[None, :] - FLOAT_GUARD_RAD
+        self._q_min = torch.tensor(expected_min, device=self.device)[None, :] + FLOAT_GUARD_RAD
+        self._q_max = torch.tensor(expected_max, device=self.device)[None, :] - FLOAT_GUARD_RAD
         self._torque_limits = torch.tensor(TORQUE_LIMITS, device=self.device)[None, :]
-        self._kp = self._asset.data.default_joint_stiffness[:, self._joint_ids]
-        self._kd = self._asset.data.default_joint_damping[:, self._joint_ids]
+        self._kp, self._kd = self._safety_gains()
         self._last_target = self._offset.clone().clamp(self._q_min, self._q_max)
         self._requested_target = self._last_target.clone()
         self.safety_metrics = {
@@ -72,7 +72,17 @@ class RateLimitedJointPositionAction(JointPositionAction):
                 raise ValueError("Expected 655 checked T2 collision pairs")
             self.safety_metrics["exact_collision_check"].fill_(1.0)
         print(f"[GO1 ACTION SAFETY] raw_clip=disabled; target_step={math.degrees(cfg.max_delta_rad):g}deg max; "
-              f"bounds=T2; torque_reject={cfg.check_torques}; collision_check={cfg.collision_check}")
+              f"bounds={getattr(self, 'target_bound_profile', 'T2')}; torque_reject={cfg.check_torques}; collision_check={cfg.collision_check}")
+
+    def _target_limit_contract(self):
+        return Q_MIN, Q_MAX
+
+    def _safety_gains(self):
+        return (self._asset.data.default_joint_stiffness[:, self._joint_ids],
+                self._asset.data.default_joint_damping[:, self._joint_ids])
+
+    def _collision_start(self):
+        return self._last_target
 
     @property
     def requested_target(self) -> torch.Tensor:
@@ -81,7 +91,7 @@ class RateLimitedJointPositionAction(JointPositionAction):
     def export_safety_config(self):
         """Preserve exact contractual limits after the generic 3-digit export."""
         return {
-            "min_target": list(Q_MIN), "max_target": list(Q_MAX),
+            "min_target": list(self.cfg.min_target), "max_target": list(self.cfg.max_target),
             "max_delta_rad": self.cfg.max_delta_rad,
             "raw_action_clip": math.inf,
             "float_guard_rad": FLOAT_GUARD_RAD,
@@ -101,7 +111,7 @@ class RateLimitedJointPositionAction(JointPositionAction):
         if self._collision_checker is not None:
             # Exact reference implementation: CPU sweep at 0.1 degree, 655 pairs.
             # This explicit mode can be expensive with thousands of PPO envs.
-            previous_cpu = self._last_target.detach().cpu().numpy()
+            previous_cpu = self._collision_start().detach().cpu().numpy()
             candidate_cpu = candidate.detach().cpu().numpy()
             for index in finite.nonzero(as_tuple=False).flatten().tolist():
                 collision_ok[index] = self._collision_checker.check_transition(

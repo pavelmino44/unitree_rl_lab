@@ -119,5 +119,13 @@ def export_deploy_cfg(env: ManagerBasedRLEnv, log_dir):
     for action_name, action_term in env.action_manager._terms.items():
         if hasattr(action_term, "export_safety_config"):
             cfg["actions"][action_name].update(action_term.export_safety_config())
+        if hasattr(action_term, "export_deploy_overrides"):
+            # Nominal hardware gains must not come from randomized env zero.
+            cfg.update(action_term.export_deploy_overrides())
     with open(filename, "w") as f:
         yaml.dump(cfg, f, default_flow_style=None, sort_keys=False)
+    if "go1_real" in cfg:
+        import json
+        with open(os.path.join(log_dir, "params", "go1_real_info.json"), "w") as f:
+            json.dump(cfg["go1_real"], f, indent=2)
+            f.write("\n")
