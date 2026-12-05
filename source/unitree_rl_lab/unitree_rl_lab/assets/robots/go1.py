@@ -111,9 +111,13 @@ UNITREE_GO1_REAL_CFG = UNITREE_GO1_CFG.replace(
             min_delay=0,
             max_delay=GO1_REAL_MAX_DELAY_STEPS,
             # Nominal drive-train losses; randomized per environment by events.
+            # Coulomb friction stays equal to the USD-authored MJCF value (0.2 N*m):
+            # Isaac Lab writes static friction before dynamic friction, and PhysX
+            # rejects static < dynamic. Lowering both here logs one PhysX error per
+            # joint and environment, and the GUI app then stops the simulation.
             armature=0.01,
-            friction=0.1,
-            dynamic_friction=0.1,
+            friction=0.2,
+            dynamic_friction=0.2,
             viscous_friction=0.05,
         )
     },

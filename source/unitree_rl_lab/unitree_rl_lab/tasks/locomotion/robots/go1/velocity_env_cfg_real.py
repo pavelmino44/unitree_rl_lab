@@ -119,7 +119,9 @@ class Go1RealEventsCfg(Go1EventsCfg):
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg("robot", joint_names=".*"),
-            "friction_distribution_params": (0.0, 0.3),      # N*m (Isaac Sim >= 5)
+            # Isaac Sim >= 5: one range for static, dynamic (clamped <= static) and
+            # viscous friction, written to PhysX together, so ordering is safe here.
+            "friction_distribution_params": (0.05, 0.3),
             "armature_distribution_params": (0.008, 0.012),  # kg*m^2, nominal 0.01
             "operation": "abs",
         },

@@ -110,6 +110,9 @@ class RealActuatorTests(unittest.TestCase):
         self.assertEqual(act.effort_limit, act.effort_limit_sim)
         self.assertEqual(act.effort_limit[".*_calf_joint"], 35.55)
         self.assertLess(act.viscous_friction, 0.5)  # not the MJCF 1/2/2 passive damping
+        # PhysX rejects static < dynamic, and static is written first: keep the
+        # USD-authored 0.2 N*m so the initial write never violates the order.
+        self.assertEqual((act.friction, act.dynamic_friction), (0.2, 0.2))
 
     def test_simulator_task_is_untouched(self):
         sim = self.asset.UNITREE_GO1_CFG.actuators["GO1"]
